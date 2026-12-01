@@ -1,0 +1,61 @@
+{
+  "motor_effort_weight": 1.0,
+  "spring_rest_deg": -60.0,
+  "mesh_intervals": [
+    30
+  ],
+  "k2": [
+    {
+      "strength_factor": 0.08,
+      "unassisted_ok": false,
+      "unassisted_source": "K1 sweep",
+      "motor_limit_min_Nm": 0.28125,
+      "motor_peak_used_Nm": 0.2812500027816204,
+      "motor_largest_failing": 0.25,
+      "motor_runs": 10,
+      "motor_monotonic": true,
+      "spring_stiffness_min_Nm_per_rad": 0.328125,
+      "spring_peak_torque_Nm": 0.5200520224937547,
+      "spring_largest_failing": 0.3125,
+      "spring_runs": 8,
+      "spring_monotonic": true,
+      "spring_enough": true
+    },
+    {
+      "strength_factor": 0.05,
+      "unassisted_ok": null,
+      "unassisted_source": null,
+      "motor_limit_min_Nm": 0.484375,
+      "motor_peak_used_Nm": 0.4843750048199209,
+      "motor_largest_failing": 0.46875,
+      "motor_runs": 7,
+      "motor_monotonic": true,
+      "spring_stiffness_min_Nm_per_rad": 0.75,
+      "spring_peak_torque_Nm": 1.1826775026910452,
+      "spring_largest_failing": 0.734375,
+      "spring_runs": 8,
+      "spring_monotonic": true,
+      "spring_enough": true
+    }
+  ],
+  "k3": [
+    {
+      "strength_factor": 1.0,
+      "spring_stiffness_Nm_per_rad": 0.75,
+      "effort_unassisted": 0.020114839524673276,
+      "unassisted_source": "K1 sweep",
+      "effort_with_spring": 0.006953482388482362,
+      "effort_reduction_pct": 65.43108196337795,
+      "both_ok": true
+    },
+    {
+      "strength_factor": 0.3,
+      "spring_stiffness_Nm_per_rad": 0.75,
+      "effort_unassisted": 0.3256141577009607,
+      "unassisted_source": "K1 sweep",
+      "effort_with_spring": 0.01237179852766865,
+      "effort_reduction_pct": 96.20047278809335,
+      "both_ok": true
+    }
+  ]
+}

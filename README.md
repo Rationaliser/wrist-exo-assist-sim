@@ -113,6 +113,19 @@ python route_a_moco/sweep_weakness.py --coarse-only --warm-start --max-iter 600 
 python analysis/plot_k1.py --stamp "MoBL-ARMS | coarse mesh (30 intervals)"
 ```
 
+K2/K3 on MoBL-ARMS (spring vs. motor) ran as one process per strength level and device, again each
+in its own working directory, every solve starting from the 20 % K1 solution. Rows are appended to
+`results/baseline_assist_runs.csv` as they finish, and K3 uses the largest K2 spring stiffness.
+
+```bash
+G=$PWD/results/baseline_k1_solutions/f0.2000.sto   # absolute: each run has its own working dir
+python route_a_moco/assist_study.py --coarse-only --max-iter 600 --guess $G --weak 0.08 --devices motor
+python route_a_moco/assist_study.py --coarse-only --max-iter 600 --guess $G --weak 0.08 --devices spring --steps 7
+# same for --weak 0.05, then:
+python route_a_moco/assist_study.py --coarse-only --max-iter 600 --guess $G --pass-levels 1.0 0.3 --k3-guess-own
+python analysis/plot_assist.py --tag baseline --stamp "MoBL-ARMS | coarse mesh (30 intervals)"
+```
+
 ### Route A: planar model
 
 All scripts read `$WRIST_CONFIG`, so the same commands run on the planar model (seconds per solve):

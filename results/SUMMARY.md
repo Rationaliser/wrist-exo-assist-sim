@@ -1,6 +1,6 @@
 # Route A simulation: results summary
 
-3 November 2026, K1 on MoBL-ARMS added 17 November 2026
+3 November 2026, K1 on MoBL-ARMS added 17 November 2026, K2/K3 on MoBL-ARMS added 1 December 2026
 
 The Route A baseline runs on the MoBL-ARMS upper-limb model. The wrist lifts a 0.3 kg cup from a
 dropped position and holds it level, and the six wrist muscles do all of the work (the penalised
@@ -8,7 +8,7 @@ reserve actuator stays at 0.02 % of the gravity torque).
 
 A planar two-muscle wrist model is kept next to MoBL-ARMS. It reproduces the MoBL-ARMS baseline
 closely and solves in seconds instead of about 45 minutes, so the first K1–K3 studies were run on
-it. K1 has since been repeated on MoBL-ARMS (below); K2 and K3 on MoBL-ARMS are still to come.
+it. K1, K2 and K3 have since been repeated on MoBL-ARMS (below).
 
 ## Setup
 
@@ -121,6 +121,43 @@ Convergence checks:
 Files: `baseline_k1_sweep.csv`, `baseline_k1_summary.json`, `baseline_k1_sweep.png`, solutions in
 `baseline_k1_solutions/`.
 
+## K2 and K3 on MoBL-ARMS (spring vs. motor)
+
+`assist_study.py`, coarse mesh (30 intervals), 600-iteration cap, every solve warm-started from the
+20 % K1 solution. Two ideal devices act on wrist flexion: a motor (a coordinate actuator whose
+optimal force is the torque limit; its control is weighted in the effort goal like one muscle
+excitation) and a linear torsional spring with its rest angle at −60°, so it always pulls toward
+extension. At each strength level the smallest motor limit (bracket 0–1 Nm, 6 bisection steps) and
+the smallest stiffness (bracket 0–2 Nm/rad, 7 steps) that pass the K1 rules were found.
+
+| Extensor strength | Motor limit | Spring stiffness | Spring peak torque | Spring / motor |
+|---|---|---|---|---|
+| 8 % | 0.28 Nm (0.25 fails) | 0.33 Nm/rad (0.31 fails) | 0.52 Nm | 1.85× |
+| 5 % | 0.48 Nm (0.47 fails) | 0.75 Nm/rad (0.73 fails) | 1.18 Nm | 2.44× |
+
+- **K2: a spring is enough at both levels**, but it needs 1.85–2.44× the motor's peak torque. A
+  spring at a fixed rest angle gives its largest torque at the start of the lift (wrist flexed, +30°),
+  where gravity is smallest, so it has to be oversized to cover the hold at −15°.
+- At the minimum motor limit the motor runs at its limit, and the extensors are saturated (8 %) or
+  nearly so (5 %); the passing level is decided by hold drift again.
+- **K3:** the 0.75 Nm/rad spring (the 5 % requirement) cuts muscle effort by 96 % at 30 % strength
+  and 65 % at full strength. At full strength the spring pulls harder than gravity at the start of the
+  lift, so the flexors brake it (FCR peak excitation 0.20); the extensors stay near 0.01.
+  Unassisted efforts are taken from the K1 sweep (same mesh and settings).
+
+Solver notes: at 8 % the motor run at 0.5 Nm first hit the 600-iteration limit (otherwise passing:
+reserve 0.7 %, drift 0.4°). The bisection then searched above 0.5 Nm; it was restarted between 0 and
+0.5 Nm from the converged 0.5625 Nm solution, and 0.5 Nm then passed. The spring at 0.3125 Nm/rad
+(8 %) ended with Restoration_Failed (drift 2.03°) and counts as a fail. All other solves converged.
+The unassisted solve at 5 % was not run; 8 % already fails without help.
+
+Compared with the planar model (8 %: 0.27 Nm motor, 0.28 Nm/rad spring; 5 %: 0.56 Nm, 0.69 Nm/rad),
+the motor limits agree within 0.08 Nm and the spring stiffnesses within 0.06 Nm/rad. K3 differs more
+(planar: 82 % at full strength, 86 % at 30 %).
+
+Files: `baseline_assist_runs.csv`, `baseline_assist_summary.json`, `baseline_assist.png`, solutions
+in `baseline_assist_solutions/`.
+
 ## Planar model check
 
 The planar model has a fixed pronated forearm, a hand on one pin joint, one lumped extensor (782 N,
@@ -155,13 +192,15 @@ and the muscles ECRL, ECRB, ECU, FCR, FCU, PL are available by name (`myosuite_s
   `baseline_mean_activation.png`: MoBL-ARMS baseline.
 - `planar_*.png`: the same plots for the planar model, plus `planar_model_schematic.png`.
 - `baseline_k1_sweep.png`: K1 on MoBL-ARMS (activation, reserve and hold drift against strength).
+- `baseline_assist.png`: K2/K3 on MoBL-ARMS (assist needed, effort saved).
 - `planar_k1_sweep.png`, `planar_assist.png`: K1–K3 on the planar model.
 - `pipeline_diagram.png`: method overview.
 
 ## Limitations
 
 - K1 on MoBL-ARMS is a coarse-mesh result; refinement near the threshold did not converge.
-- K2 and K3 still come from the planar model; the thresholds are model-specific.
+- K2 and K3 on MoBL-ARMS are coarse-mesh results with one spring rest angle (−60°) and one motor
+  effort weight; the hold-drift rule depends on the weight of the tracking term.
 - Deviation is braced at 0° in the baseline.
 - Finger muscles are left out.
 - The hold is shaped by a tracking term, so the kinematics are partly prescribed.
@@ -172,5 +211,5 @@ and the muscles ECRL, ECRB, ECU, FCR, FCU, PL are available by name (`myosuite_s
 ## Next steps (P3)
 
 - Sensitivity to cup mass, movement time and a free wrist deviation.
-- Spring vs. motor on MoBL-ARMS, with stiffness and rest angle as Moco parameters.
+- Spring stiffness and rest angle as Moco parameters, and a finer-mesh check of K2.
 - Route B: PPO in `myoHandObjHold` with the MoBL-ARMS wrist trajectory as reference.
