@@ -1,0 +1,65 @@
+#!/bin/bash
+# Live demonstration of the pipeline, about 3 minutes of computing in total.
+# Each step waits for Enter, so it can be explained while it runs.
+# New outputs go to a temporary folder; the saved results in results/ are not overwritten.
+#
+#   bash demo/live_demo.sh            # all steps
+#   bash demo/live_demo.sh 3          # start at step 3
+#
+# MoBL-ARMS steps need models/MOBL_ARMS_fixed_41.osim (SimTK licence, not in the repo).
+
+R="$(cd "$(dirname "$0")/.." && pwd)"
+PO=${PO:-$HOME/miniforge3/envs/wrist-opensim/bin/python}
+PM=${PM:-$HOME/miniforge3/envs/wrist-myosuite/bin/python}
+OUT=${OUT:-/tmp/wrist_demo}
+START=${1:-1}
+mkdir -p "$OUT/run"
+export WRIST_RESULTS_DIR="$OUT"
+cd "$R" || exit 1
+
+step() {  # number, title
+  [ "$1" -lt "$START" ] && return 1
+  echo; echo "=== Step $1: $2"; read -r -p "    [Enter to run] " _; return 0
+}
+show() { [ -n "$NOSHOW" ] && return; command -v xdg-open > /dev/null && xdg-open "$1" > /dev/null 2>&1 & }
+
+if step 1 "Unit tests: model build, posture, muscles, gravity torque (MoBL-ARMS config)"; then
+  $PO -m pytest -q
+fi
+
+if step 2 "MoBL-ARMS: build the task model and print the gravity torque at start and target"; then
+  $PO route_a_moco/build_model.py 2> /dev/null | grep -E "free coordinates|kept 6|welded|gravity torque" | cut -c1-110
+fi
+
+if step 3 "Planar model: build it in code, then solve the lift-and-hold task with Moco (about 20 s)"; then
+  export WRIST_CONFIG="$R/config/planar.yaml"
+  $PO route_a_moco/build_planar_model.py | tail -3
+  (cd "$OUT/run" && $PO "$R/route_a_moco/solve_baseline.py" --tag planar) 2>&1 \
+    | grep -E "success=|EXIT|hold|reserve_.*peak"
+  $PO route_a_moco/plot_results.py --tag planar > /dev/null && show "$OUT/planar_wrist_angle.png"
+  unset WRIST_CONFIG
+fi
+
+if step 4 "K1 on the planar model: three strength levels, pass/fail rules (about 35 s)"; then
+  (cd "$OUT/run" && WRIST_CONFIG="$R/config/planar.yaml" $PO "$R/route_a_moco/sweep_weakness.py" \
+    --tag planar --factors 1.0,0.12,0.1 --bisect 0 --coarse-only) 2>&1 | grep "ok="
+fi
+
+if step 5 "K2 on the planar model: motor and spring at 8 % strength (about 25 s)"; then
+  (cd "$OUT/run" && WRIST_CONFIG="$R/config/planar.yaml" $PO "$R/route_a_moco/assist_study.py" \
+    --tag planar --weak 0.08 --steps 0 --motor-max 0.3 --spring-max 0.3 --coarse-only) 2>&1 | grep -- "->"
+fi
+
+if step 6 "MoBL-ARMS results computed beforehand: baseline video, K1 sweep, K2/K3"; then
+  show results/baseline_simulation.mp4
+  show results/baseline_k1_sweep.png
+  show results/baseline_assist.png
+  column -s, -t < results/baseline_k1_sweep.csv | cut -c1-120 | head -14
+fi
+
+if step 7 "Route B: MyoSuite environment check (MuJoCo, 200 random steps)"; then
+  MUJOCO_GL=egl $PM route_b_rl/smoke_test.py | tail -4
+  git checkout -q -- results/myosuite_frames results/myosuite_smoke.md 2> /dev/null
+fi
+
+echo; echo "Demo outputs are in $OUT"
