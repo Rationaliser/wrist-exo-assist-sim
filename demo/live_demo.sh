@@ -15,6 +15,10 @@ OUT=${OUT:-/tmp/wrist_demo}
 START=${1:-1}
 mkdir -p "$OUT/run"
 export WRIST_RESULTS_DIR="$OUT"
+# A sourced ROS (or other) environment puts its own Python 3.10 packages and libraries on the
+# search paths; the conda environments must not see them.
+unset PYTHONPATH LD_LIBRARY_PATH
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 cd "$R" || exit 1
 
 step() {  # number, title
@@ -28,7 +32,7 @@ if step 1 "Unit tests: model build, posture, muscles, gravity torque (MoBL-ARMS 
 fi
 
 if step 2 "MoBL-ARMS: build the task model and print the gravity torque at start and target"; then
-  $PO route_a_moco/build_model.py 2> /dev/null | grep -E "free coordinates|kept 6|welded|gravity torque" | cut -c1-110
+  $PO route_a_moco/build_model.py 2>&1 | grep -E "free coordinates|kept 6|welded|gravity torque" | cut -c1-110
 fi
 
 if step 3 "Planar model: build it in code, then solve the lift-and-hold task with Moco (about 20 s)"; then
