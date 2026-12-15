@@ -1,5 +1,5 @@
 #!/bin/bash
-# Live demonstration of the pipeline, about 3 minutes of computing in total.
+# Live demonstration of the pipeline, about 3.5 minutes of computing in total.
 # Each step waits for Enter, so it can be explained while it runs.
 # New outputs go to a temporary folder; the saved results in results/ are not overwritten.
 #
@@ -64,6 +64,22 @@ fi
 if step 7 "Route B: MyoSuite environment check (MuJoCo, 200 random steps)"; then
   MUJOCO_GL=egl $PM route_b_rl/smoke_test.py | tail -4
   git checkout -q -- results/myosuite_frames results/myosuite_smoke.md 2> /dev/null
+fi
+
+# Route B steps need a trained motor-only policy in results/tmp/p4/ppo (local, not in the repo).
+if step 8 "Route B: MyoSuite hand palm down, 0.3 kg cup, extensors at 8 %, motor off (about 5 s)"; then
+  MUJOCO_GL=egl $PM route_b_rl/demo_route_b.py drop --out "$OUT" 2>&1 | grep -v Warning
+  show "$OUT/routeB_motor_off.mp4"
+fi
+
+if step 9 "Route B: trained RL policy (PPO) drives the wrist motor, 0.3 kg cup (about 10 s)"; then
+  MUJOCO_GL=egl $PM route_b_rl/demo_route_b.py policy --out "$OUT" 2>&1 | grep -v Warning
+  show "$OUT/routeB_ppo_cup030.mp4"
+fi
+
+if step 10 "Route B: 0.6 kg cup and a push in the hold: fixed plan vs RL policy vs PD (about 10 s)"; then
+  MUJOCO_GL=egl $PM route_b_rl/demo_route_b.py robust --out "$OUT" 2>&1 | grep -v Warning
+  show "$OUT/routeB_cup060_plan_vs_ppo.mp4"
 fi
 
 echo; echo "Demo outputs are in $OUT"
