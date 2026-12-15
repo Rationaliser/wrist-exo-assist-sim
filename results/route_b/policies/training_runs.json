@@ -1,0 +1,184 @@
+{
+  "description": "Trained PPO policies for Route B (MyoSuite MyoHand in MuJoCo, palm down, wrist extensors at 8 % strength, ideal wrist motor limited to 1.5 Nm, 0.3 kg cup). Each file is the final model of a 2 M step run, saved by route_b_rl/train_ppo_motor.py (Stable-Baselines3 2.9.2). env_kwargs are the WristMotorEnv settings the policy was trained with.",
+  "ppo": {
+    "policy": "MlpPolicy",
+    "net_arch": [
+      64,
+      64
+    ],
+    "log_std_init": -1.0,
+    "batch_size": 256,
+    "n_epochs": 10,
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.0
+  },
+  "reward": "per step exp(-(e/5 deg)^2) - 0.5 (delta tau)^2 minus an effort term: default = 0.05 tau^2 (and 0.1 x mean squared muscle excitation with muscles); moco = 0.5 x ((tau/limit)^2 + sum of squared muscle excitations). e = wrist angle minus reference, tau = motor torque in Nm.",
+  "training_eval_note": "first_eval_step_all_episodes_pass_2deg: first evaluation (every 50 000 steps, 10 deterministic episodes, 0.3 kg cup) at which every episode passed the 2 deg rule; from <out>/seed<k>/eval.csv, copied to results/route_b/training/.",
+  "runs": [
+    {
+      "file": "motor_only_seed0.zip",
+      "mode": "motor_only",
+      "seed": 0,
+      "action": "motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5
+      },
+      "reward_effort_term": "default (w_tau 0.05)",
+      "reference": "min-jerk",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1287.8,
+      "first_eval_step_all_episodes_pass_2deg": 100000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.2482,
+        "tau_peak_mean_Nm": 1.0745,
+        "tau_rms_mean_Nm": 0.7524
+      }
+    },
+    {
+      "file": "motor_only_seed1.zip",
+      "mode": "motor_only",
+      "seed": 1,
+      "action": "motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5
+      },
+      "reward_effort_term": "default (w_tau 0.05)",
+      "reference": "min-jerk",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1289.3,
+      "first_eval_step_all_episodes_pass_2deg": 100000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.2674,
+        "tau_peak_mean_Nm": 1.0737,
+        "tau_rms_mean_Nm": 0.7524
+      }
+    },
+    {
+      "file": "motor_only_seed2.zip",
+      "mode": "motor_only",
+      "seed": 2,
+      "action": "motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5
+      },
+      "reward_effort_term": "default (w_tau 0.05)",
+      "reference": "min-jerk",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1314.5,
+      "first_eval_step_all_episodes_pass_2deg": 100000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.4326,
+        "tau_peak_mean_Nm": 1.0751,
+        "tau_rms_mean_Nm": 0.7531
+      }
+    },
+    {
+      "file": "muscles_motor_seed0.zip",
+      "mode": "muscles_motor",
+      "seed": 0,
+      "action": "muscles+motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5,
+        "action": "muscles+motor",
+        "effort": "moco",
+        "w_effort": 0.5,
+        "reference": "results/baseline_solution.sto"
+      },
+      "reward_effort_term": "moco (w_effort 0.5)",
+      "reference": "results/baseline_solution.sto",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1324.6,
+      "first_eval_step_all_episodes_pass_2deg": 200000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.356,
+        "tau_peak_mean_Nm": 0.8594,
+        "tau_rms_mean_Nm": 0.5556
+      }
+    },
+    {
+      "file": "muscles_motor_seed1.zip",
+      "mode": "muscles_motor",
+      "seed": 1,
+      "action": "muscles+motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5,
+        "action": "muscles+motor",
+        "effort": "moco",
+        "w_effort": 0.5,
+        "reference": "results/baseline_solution.sto"
+      },
+      "reward_effort_term": "moco (w_effort 0.5)",
+      "reference": "results/baseline_solution.sto",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1319.2,
+      "first_eval_step_all_episodes_pass_2deg": 250000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.295,
+        "tau_peak_mean_Nm": 0.8709,
+        "tau_rms_mean_Nm": 0.5613
+      }
+    },
+    {
+      "file": "muscles_motor_seed2.zip",
+      "mode": "muscles_motor",
+      "seed": 2,
+      "action": "muscles+motor",
+      "env_kwargs": {
+        "extensor_strength": 0.08,
+        "cup_mass": 0.3,
+        "motor_limit": 1.5,
+        "action": "muscles+motor",
+        "effort": "moco",
+        "w_effort": 0.5,
+        "reference": "results/baseline_solution.sto"
+      },
+      "reward_effort_term": "moco (w_effort 0.5)",
+      "reference": "results/baseline_solution.sto",
+      "steps_requested": 2000000,
+      "steps_run": 2000896,
+      "n_envs": 4,
+      "n_steps": 512,
+      "wall_time_s": 1321.2,
+      "first_eval_step_all_episodes_pass_2deg": 250000,
+      "final_training_eval": {
+        "pass_2deg": 1.0,
+        "hold_err_mean_deg": 0.2233,
+        "tau_peak_mean_Nm": 0.865,
+        "tau_rms_mean_Nm": 0.5545
+      }
+    }
+  ]
+}
