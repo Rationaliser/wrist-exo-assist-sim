@@ -66,5 +66,14 @@ video joins the two K1 videos with ffmpeg (`hstack`, each scaled to 960x540). Th
 come from `analysis/render_myosuite_grid.py` and the two `routeB_*` videos from
 `route_b_rl/demo_route_b.py` (`drop` and `policy`). All are shown at 5x slow motion.
 
+`videos/previews/` holds GIF versions of three of the videos (`mobl_k2_f08_motor028.gif`,
+`mobl_k1_pass_vs_fail_side_by_side.gif`, `myosuite_cup060_grid.gif`), because GitHub shows a GIF
+inside the README but does not play an mp4 there. They were made from the mp4 files with ffmpeg at
+10 frames per second and a width of 800, 960 and 640 pixels:
+
+```bash
+ffmpeg -y -i IN.mp4 -vf "fps=10,scale=W:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 OUT.gif
+```
+
 Files not in git: `*_processed.osim` (built from MoBL-ARMS, which may not be redistributed) and
 `tmp/` (training runs, checks and scratch output).

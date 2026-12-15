@@ -23,6 +23,38 @@ and hold a cup, and what is the minimum wrist assistance that restores it?
 The wrist starts dropped at +30° (flexed) and must reach −15° (extended) in 0.7 s and hold there
 until 1.0 s. Gravity pulls the hand and cup into flexion the whole time.
 
+## Watch the simulations
+
+Route A, OpenSim Moco on MoBL-ARMS (coarse mesh): the extensors at 8 % of normal strength with a
+0.28 Nm wrist motor (K2) lift the 0.3 kg cup and hold it, with a hold error of 1.14° and a reserve
+of 2.5 % of the gravity torque. Played 5× slower than real time. Click the picture for the full video.
+
+[![MoBL-ARMS, extensors at 8 % with a 0.28 Nm wrist motor](results/videos/previews/mobl_k2_f08_motor028.gif)](results/videos/mobl_k2_f08_motor028.mp4)
+
+Route B, MyoSuite hand (extensors at 8 %, wrist motor up to 1.5 Nm) with a 0.6 kg cup, twice the
+cup the controllers were tuned and trained for. In this trial the fixed plan fails (hold error
+31.6°), while PD feedback (0.8°) and the two learned PPO policies (1.2° and 1.8°) pass the 2° rule.
+
+[![MyoSuite, four controllers with a 0.6 kg cup](results/videos/previews/myosuite_cup060_grid.gif)](results/videos/myosuite_cup060_grid.mp4)
+
+K1 on MoBL-ARMS (coarse mesh): extensors at 11.75 % (left, hold error 1.04°, passes) and at 11.5 %
+(right, 2.10°, fails). The two look almost the same; the threshold is decided by a small sag
+during the hold.
+
+[![MoBL-ARMS, K1 pass and fail side by side](results/videos/previews/mobl_k1_pass_vs_fail_side_by_side.gif)](results/videos/mobl_k1_pass_vs_fail_side_by_side.mp4)
+
+All six videos (GitHub plays them when the file is opened):
+[K1 pass and fail](results/videos/mobl_k1_pass_vs_fail_side_by_side.mp4),
+[8 % with a 0.28 Nm motor](results/videos/mobl_k2_f08_motor028.mp4),
+[MyoSuite, 0.6 kg cup](results/videos/myosuite_cup060_grid.mp4),
+[MyoSuite, 4 N push](results/videos/myosuite_push4N_grid.mp4),
+[MyoSuite, motor off](results/videos/routeB_motor_off.mp4),
+[MyoSuite, trained policy with the 0.3 kg cup](results/videos/routeB_ppo_cup030.mp4).
+They are renders of saved simulation results: the MoBL-ARMS videos are drawn from the Moco
+solutions with `analysis/render_solution_video.py`, and the MyoSuite videos are rendered by MuJoCo.
+Descriptions are in [results/README.md](results/README.md); the live viewers are in [demo/](demo/)
+(see "Watching the simulations" below).
+
 ## Approach
 
 | Route | Method | Tools |
