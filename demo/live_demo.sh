@@ -58,7 +58,21 @@ if step 6 "MoBL-ARMS results computed beforehand: baseline video, K1 sweep, K2/K
   show results/baseline_simulation.mp4
   show results/baseline_k1_sweep.png
   show results/baseline_assist.png
-  column -s, -t < results/baseline_k1_sweep.csv | cut -c1-120 | head -14
+  $PO - results/baseline_k1_sweep.csv <<'PY'
+import csv, sys
+rows = sorted(csv.DictReader(open(sys.argv[1])), key=lambda r: -float(r["strength_factor"]))
+print(f"    {'strength':>9}  {'task':>4}  {'hold err':>10}  {'reserve':>13}  {'ext act':>7}  {'solve':>8}  solver status")
+for r in rows:
+    def num(k, fmt):
+        try:
+            return format(float(r[k]), fmt)
+        except ValueError:
+            return "-"
+    ok = "ok" if r["task_ok"] == "True" else "FAIL"
+    print(f"    {100 * float(r['strength_factor']):7.2f} %  {ok:>4}  {num('hold_max_error_deg', '6.2f')} deg"
+          f"  {num('reserve_peak_pct_gravity', '6.2f')} % grav  {num('ext_activation_peak', '7.2f')}"
+          f"  {float(r['solve_time_s']) / 60:4.1f} min  {r['status']}")
+PY
 fi
 
 if step 7 "Route B: MyoSuite environment check (MuJoCo, 200 random steps)"; then
