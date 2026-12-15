@@ -2,7 +2,7 @@
 
 | File | What it does | Environment |
 |---|---|---|
-| `live_demo.sh` | Ten-step live demo of the whole pipeline, about 3.5 minutes of computing. Each step waits for Enter so it can be explained while it runs. New outputs go to `/tmp/wrist_demo` (change with `OUT=...`); the saved results in `results/` are not overwritten. | both (paths in `PO`, `PM`) |
+| `live_demo.sh` | Ten-step live demo of the whole pipeline, about 1.5 minutes of computing on the laptop (86 s for all ten steps in a test run). Each step waits for Enter so it can be explained while it runs. New outputs go to `/tmp/wrist_demo` (change with `OUT=...`); the saved results in `results/` are not overwritten. | both (paths in `PO`, `PM`) |
 | `live_myosuite.py` | Opens a MuJoCo window and plays the four Route B controllers one after another at 1/5 speed (fixed plan, PD, PPO motor only, PPO muscles + motor), with a heavier cup or a push. Prints the hold error and pass/fail of each. | wrist-myosuite |
 | `prepare_opensim_view.py` | Writes `results/tmp/opensim_view/` for watching the MoBL-ARMS solutions in OpenSim Creator: a display copy of the task model raised 0.5 m above the viewer's floor, a link to the bone meshes, and four solutions with clear names. `--check` confirms that the display copy gives the same joint angles, muscle lengths and gravity torque as the original. | wrist-opensim |
 

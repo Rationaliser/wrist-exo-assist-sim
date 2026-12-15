@@ -11,7 +11,8 @@ Terms used below:
 
 - **Hold error**: the largest distance (degrees) between the wrist angle and the target during the
   hold (t >= 0.7 s) of one trial. A trial passes with a hold error of at most 2 degrees (the K1
-  rule); the K4 rule of 5 degrees is reported as well.
+  limit, also used for K4); the looser 5 degree rule first proposed in the methodology deck is
+  reported as well.
 - **Controllers**: the fixed plan (the motor torque that makes the nominal 0.3 kg case follow the
   reference exactly, replayed by time without looking at the wrist angle), PD (proportional-
   derivative feedback on the angle error, Kp 20 Nm/rad, Kd 0.1 Nm s/rad, plus a feedforward torque

@@ -209,7 +209,8 @@ at levels that fail the task anyway. Full table: `planar_cup_mass.md`.
   hand is lighter, 0.44 kg against 0.58 kg).
 - Task: as in Route A, +30 degrees to -15 degrees in 0.7 s, then hold until 1.0 s; control every
   0.01 s. Hold error = largest deviation from the target during the hold (t >= 0.7 s). A trial
-  passes with a hold error of at most 2 degrees (K1 rule); 5 degrees (K4 rule) is also reported.
+  passes with a hold error of at most 2 degrees, the K1 limit, which is also the K4 rule; 5 degrees
+  (the rule first proposed in the methodology deck) is also reported.
 - Controllers: fixed plan (motor torque from inverse dynamics of the nominal 0.3 kg case, replayed
   by time without feedback); PD feedback (Kp 20 Nm/rad, Kd 0.1 Nm s/rad) with gravity feedforward
   for the nominal cup; PPO motor only (the policy sets the motor torque, muscles at excitation

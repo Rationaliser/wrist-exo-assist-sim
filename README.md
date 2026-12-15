@@ -58,11 +58,14 @@ had to use the coarse mesh to stay practical.
 
 Terms used in the results:
 
-- **Pass rules (K1, K2 and K4):** the solver converges; the **reserve actuator** (an ideal torque
-  source on the wrist that the optimiser may use only at a very high cost) supplies at most 10 % of
-  the peak gravity torque, so the muscles do the work; and the **hold error**, the largest distance
-  between the wrist angle and the target during the hold (the last 0.3 s), is at most 2°. K4 also
-  reports a looser 5° rule.
+- **Hold error:** the largest distance between the wrist angle and the target during the hold (the
+  last 0.3 s).
+- **Pass rules for the Moco results (K1, K2):** the solver converges; the **reserve actuator** (an
+  ideal torque source on the wrist that the optimiser may use only at a very high cost) supplies at
+  most 10 % of the peak gravity torque, so the muscles do the work; and the hold error is at most 2°.
+- **Pass rule for the MyoSuite trials (K4):** the hold error is at most 2°, the same limit as K1.
+  There is no solver and no reserve actuator in MyoSuite, so the hold error is the only test. The
+  looser 5° rule first proposed in the methodology deck is also reported.
 - **Fixed plan:** a precomputed motor torque replayed against time, without looking at the wrist.
 - **PD:** classical proportional-derivative feedback on the angle error, plus a feedforward torque
   that holds the nominal hand and cup against gravity.
@@ -269,7 +272,8 @@ NOSHOW=1 bash demo/live_demo.sh # do not open videos and figures
 ```
 
 The steps run the tests, build and solve the models, show the saved MoBL-ARMS results and run the
-MyoSuite controllers (list in [demo/README.md](demo/README.md)); about 3.5 minutes of computing.
+MyoSuite controllers (list in [demo/README.md](demo/README.md)); about 1.5 minutes of computing on
+the laptop (86 s for all ten steps in a test run).
 Outputs go to `/tmp/wrist_demo`, so `results/` is not changed. Steps 1 and 2 need MoBL-ARMS in
 `models/`; steps 9 and 10 need a trained motor-only policy in `results/tmp/p4/ppo` (copy command
 above). The interpreters default to `~/miniforge3/envs/<env>/bin/python`; set `PO` (OpenSim) and
