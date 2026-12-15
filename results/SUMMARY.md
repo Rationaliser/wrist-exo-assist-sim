@@ -1,6 +1,7 @@
-# Route A simulation: results summary
+# Simulation results summary
 
-3 November 2026, K1 on MoBL-ARMS added 17 November 2026, K2/K3 on MoBL-ARMS added 1 December 2026
+3 November 2026, K1 on MoBL-ARMS added 17 November 2026, K2/K3 on MoBL-ARMS added 1 December 2026,
+Route B (MyoSuite) and the planar cup-mass study added 15 December 2026
 
 The Route A baseline runs on the MoBL-ARMS upper-limb model. The wrist lifts a 0.3 kg cup from a
 dropped position and holds it level, and the six wrist muscles do all of the work (the penalised
@@ -180,11 +181,115 @@ MoBL-ARMS.
 The unassisted solves at 4 % and 5 % strength hit the iteration limit; both levels fail on every
 criterion anyway. The motor effort weight (1.0) and the spring rest angle are modelling choices.
 
-## Route B
+## Route B: environment check (P2)
 
 `myoHandObjHoldFixed-v0` was picked from the 226 registered MyoSuite environments. 200 random steps
 run without errors (observation 91, action 39). The wrist joints `flexion`, `deviation`, `pro_sup`
 and the muscles ECRL, ECRB, ECU, FCR, FCU, PL are available by name (`myosuite_smoke.md`).
+
+## Cup-mass sensitivity (planar model, December 2026)
+
+K1 and K2 were repeated on the planar model with a 0.45 kg and a 0.6 kg cup, and the 0.3 kg case
+was re-run with the same settings (refined mesh, cold starts, 2000-iteration cap). Doubling the
+cup moves the K1 threshold from 10.66-10.69 % to 13.08-13.13 % of unimpaired extensor strength;
+at 8 % strength the motor limit rises from 0.266 Nm to 0.50 Nm, and a spring is still enough but
+needs a higher peak torque than the motor in every case. Three solves hit the iteration limit, all
+at levels that fail the task anyway. Full table: `planar_cup_mass.md`.
+
+## Route B (P4, December 2026)
+
+### Set-up
+
+- Model: MyoSuite MyoHand in MuJoCo (`route_b_rl/wrist_motor_env.py`). The MyoSuite task comes
+  palm up, where gravity extends the wrist; the forearm is turned palm down so that gravity drops
+  the hand into flexion, as in Route A. Only wrist flexion moves; the six Route A wrist muscles are
+  kept, with the extensors at 8 % strength; a 0.3 kg cup is fixed to the hand (8 cm distal, 4 cm
+  palmar); an ideal wrist motor is limited to 1.5 Nm. Gravity torque at the wrist with the 0.3 kg
+  cup: 0.250 Nm at +30 degrees, 0.387 Nm at -15 degrees (MoBL-ARMS: 0.365 / 0.540 Nm; the MyoSuite
+  hand is lighter, 0.44 kg against 0.58 kg).
+- Task: as in Route A, +30 degrees to -15 degrees in 0.7 s, then hold until 1.0 s; control every
+  0.01 s. Hold error = largest deviation from the target during the hold (t >= 0.7 s). A trial
+  passes with a hold error of at most 2 degrees (K1 rule); 5 degrees (K4 rule) is also reported.
+- Controllers: fixed plan (motor torque from inverse dynamics of the nominal 0.3 kg case, replayed
+  by time without feedback); PD feedback (Kp 20 Nm/rad, Kd 0.1 Nm s/rad) with gravity feedforward
+  for the nominal cup; PPO motor only (the policy sets the motor torque, muscles at excitation
+  0.01); PPO muscles + motor (the policy also sets the six muscle excitations and tracks the
+  MoBL-ARMS Moco wrist motion, with a Moco-style effort penalty).
+- Training: PPO (Stable-Baselines3 2.9.2, network 2 x 64), 3 seeds per mode, 2 M steps each,
+  1288-1325 s (about 22 min) per run on the laptop. Every motor-only seed passed the 2 degree rule
+  in all training evaluations from 100 000 steps on, the muscles + motor seeds from 200 000 to
+  250 000 steps on (`route_b/training/`).
+- Evaluation: 20 trials per controller and condition, same trial seeds for every controller.
+  Conditions: cup 0.30 kg (training case), 0.45, 0.60, 0.90, 1.20 kg; a downward push of 4, 8, 12
+  or 16 N on the 0.3 kg cup for 0.1 s starting between 0.75 and 0.85 s.
+
+### Robustness (hold error in degrees, mean of 20 trials; PPO: mean of 3 seeds)
+
+| Controller | 0.3 kg cup | 0.45 kg | 0.6 kg | 4 N push |
+|---|---|---|---|---|
+| Fixed plan, no feedback | pass (0.53) | fail (18.66) | fail (31.84) | fail (7.04) |
+| PD + gravity feedforward | pass (0.04) | pass (0.39) | pass (0.77) | pass (1.23) |
+| PPO motor only | pass (0.32) | pass (0.68) | pass (1.41) | pass (1.67) |
+| PPO muscles + motor | pass (0.26) | pass (0.85) | pass (1.54) | pass (1.05) |
+
+Every PPO seed passes every trial in these four conditions. With the motor switched off the wrist
+drops (hold error about 60 degrees in every condition).
+
+Where the controllers break (2 degree rule, 5 degree rule in brackets):
+
+| Controller | 0.9 kg cup | 1.2 kg cup | 8 N push | 12 and 16 N push |
+|---|---|---|---|---|
+| Fixed plan | fail (fail) | fail (fail) | fail (fail) | fail (fail) |
+| PD | pass (pass), 1.52 | fail (fail), 6.29 | fail (pass), 2.46 | fail (fail) |
+| PPO motor only | fail (pass), 3.07 | fail (fail), 6.85 | fail (pass), 3.91 | fail (fail) |
+| PPO muscles + motor | fail (pass), 3.10 | fail (seeds 0/20, 20/20, 20/20 pass), 4.93 | seeds 0/20, 0/20, 18/20 pass (pass), 2.73 | fail (fail) |
+
+Numbers after the verdicts are mean hold errors in degrees. From 1.2 kg and 12 N on, every
+controller fails the 2 degree rule and the motor runs at or close to its 1.5 Nm limit (peak
+1.37-1.50 Nm). The muscles + motor policy is the only one that still passes the 5 degree rule at
+1.2 kg, with the two seeds whose motor peak stays below the limit (1.40 and 1.42 Nm).
+
+Muscles + motor against motor only (0.3 kg cup, mean of 3 seeds): motor peak torque 0.865 Nm
+against 1.075 Nm (-20 %), RMS motor torque 0.557 Nm against 0.752 Nm (-26 %). The muscles take
+over only a small part of the load: in `route_b/muscles_motor.png` (seed 1) the extensor
+activations stay below about 0.15.
+
+### Hypothesis H3
+
+H3 (methodology deck): with a heavier cup, pushes or fatigue, the replayed Moco plan fails more
+often than the RL policy, while the RL policy uses more effort in normal conditions.
+
+| Claim | Result | Verdict |
+|---|---|---|
+| The replayed plan fails more often than RL under disturbances | the plan fails with +50 % and +100 % cup mass and a 4 N push (7-32 degrees); RL passes, 3 of 3 seeds | supported |
+| RL uses more effort in normal conditions | motor-only RL and the plan both have an RMS motor torque of 0.75 Nm at 0.3 kg | not supported |
+| (not claimed) RL beats classical feedback | PD passes the 2 degree rule up to 0.9 kg, RL only up to 0.6 kg | no, PD is better here |
+| (not claimed) muscles + motor helps at the limits | the only controller with passes at 1.2 kg (5 degree rule, 2 of 3 seeds) and at 8 N (2 degree rule, one seed, 18 of 20 trials) | weak first evidence |
+
+Fatigue and a Moco plan re-solved for the disturbance have not been tested yet, so this is a
+preview of K4, not the full K4.
+
+### Caveats
+
+- The trials differ only in the start angle (within +/-2 degrees) and the push start time, and the
+  controllers are deterministic, so the 20 trials of one case are nearly identical. Pass rates are
+  therefore close to 0 or 1.
+- The "plan" here is an inverse-dynamics plan on the MyoSuite model, not a Moco solution replayed
+  on it; the MoBL-ARMS Moco motion is only used as the reference of the muscles + motor policy.
+- The cup is fixed to the hand, so it cannot be dropped; success is judged by the wrist angle.
+
+### Why Route B torques are not a K2 result
+
+The Route B motor torques (peak 1.07 Nm motor only, 0.86 Nm muscles + motor, 0.3 kg cup) are much
+larger than the MoBL-ARMS K2 motor limit at 8 % strength (0.28 Nm, coarse mesh), but they are not
+comparable: the MyoSuite hand is lighter (0.44 against 0.58 kg), the MyoSuite wrist joint has
+damping (0.25 Nm s/rad) that MoBL-ARMS does not have, and in the Moco solutions the weak extensors
+work at full activation together with the motor, while in the motor-only policy they are held at
+0.01 and in the muscles + motor policy they are only lightly used. K4 compares controllers inside
+one model, where these differences affect every controller equally.
+
+Files: `route_b/` (summaries, figures, training curves, the six trained policies and a README),
+videos in `videos/`.
 
 ## Figures
 
@@ -195,6 +300,8 @@ and the muscles ECRL, ECRB, ECU, FCR, FCU, PL are available by name (`myosuite_s
 - `baseline_assist.png`: K2/K3 on MoBL-ARMS (assist needed, effort saved).
 - `planar_k1_sweep.png`, `planar_assist.png`: K1–K3 on the planar model.
 - `pipeline_diagram.png`: method overview.
+- `route_b/learning_curves.png`, `route_b/angle_06kg.png`, `route_b/muscles_motor.png`: Route B.
+- `videos/`: MoBL-ARMS and MyoSuite videos (see `README.md` in this folder).
 
 ## Limitations
 
@@ -208,8 +315,9 @@ and the muscles ECRL, ECRB, ECU, FCR, FCU, PL are available by name (`myosuite_s
   limits how many sweep points are practical.
 - One generic adult and one 1 s task: the results are relative, not clinical predictions.
 
-## Next steps (P3)
+## Next steps (towards P5, 13 January 2027)
 
-- Sensitivity to cup mass, movement time and a free wrist deviation.
+- Full K4: fatigue as a disturbance, randomised disturbance sizes and timing, and a Moco plan
+  re-solved knowing the disturbance, next to the replayed plan, PD and the RL policies.
+- Sensitivity to movement time and a free wrist deviation (cup mass is done on the planar model).
 - Spring stiffness and rest angle as Moco parameters, and a finer-mesh check of K2.
-- Route B: PPO in `myoHandObjHold` with the MoBL-ARMS wrist trajectory as reference.

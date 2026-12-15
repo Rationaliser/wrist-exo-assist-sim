@@ -2,9 +2,12 @@
 
 Case study for **MDM2 – Assistive Robotics for Improvement of Life Quality**
 (Software & Simulation track), Deggendorf Institute of Technology.
+Team 7: Vedant Joshi, Navya Nagendra, Harshil Safi. Supervisor: Prof. Hamidreza Heidari.
 
-> Status (P2, Nov 2026): baseline simulation on MoBL-ARMS working. Results in
-> [results/SUMMARY.md](results/SUMMARY.md).
+> Status (P4, Dec 2026): Route A (OpenSim Moco on MoBL-ARMS) has answered K1–K3; Route B
+> (reinforcement learning in MyoSuite) is trained and evaluated, with a first robustness test (K4
+> preview). All numbers are in [results/SUMMARY.md](results/SUMMARY.md); the final K4 and the report
+> follow at P5 (13 Jan 2027).
 
 ## Overview
 
@@ -16,12 +19,35 @@ optimal-control plan with a learned feedback controller.
 **Research question:** How weak can the wrist extensors get before a simulated arm can no longer lift
 and hold a cup, and what is the minimum wrist assistance that restores it?
 
+**The task:** the forearm is held palm down with the elbow at 90°; a 0.3 kg cup is held in the hand.
+The wrist starts dropped at +30° (flexed) and must reach −15° (extended) in 0.7 s and hold there
+until 1.0 s. Gravity pulls the hand and cup into flexion the whole time.
+
 ## Approach
 
 | Route | Method | Tools |
 | --- | --- | --- |
 | A (primary) | Predictive cup lift-and-hold simulation; wrist-extensor strength reduced step by step; spring vs. ideal motor at the wrist, optimised for minimum muscle effort | OpenSim, Moco, MoBL-ARMS upper-limb model |
-| B (secondary) | RL policy learns the cup task, guided by the Route A motion; robustness compared with the Moco plan | MuJoCo, MyoSuite (myoHand), Stable-Baselines3 (PPO) |
+| B (secondary) | RL policy learns the cup task, guided by the Route A motion; robustness compared with a fixed plan and classical feedback | MuJoCo, MyoSuite (myoHand), Stable-Baselines3 (PPO) |
+
+Route A uses **optimal control**: OpenSim Moco computes, in one optimisation over the whole
+movement, the muscle commands that do the task with the least effort. This gives a plan, not a
+controller that reacts to surprises. Route B uses **reinforcement learning**: a small neural network
+(the policy) is trained by trial and error with PPO (Proximal Policy Optimization) to choose the
+motor torque from the measured wrist angle at every 10 ms, so it can react to a heavier cup or a push.
+
+Three models appear in this repository; every number below names its model:
+
+- **MoBL-ARMS**: a published upper-limb model in OpenSim (Saul et al. 2015, McFarland et al. 2019),
+  with the six wrist muscles ECRL, ECRB, ECU (extensors) and FCR, FCU, PL (flexors). Main Route A model.
+- **Planar model**: a two-muscle wrist built in code (one lumped extensor, one lumped flexor), which
+  solves in seconds instead of 18–28 minutes and is used for quick checks and sensitivity studies.
+- **MyoSuite MyoHand**: the MuJoCo hand model of MyoSuite, turned palm down, with the same six wrist
+  muscles and an ideal wrist motor. Route B model.
+
+Moco solves the problem on a time grid ("mesh"): the **coarse mesh** has 30 intervals over the
+1 s movement, the **refined mesh** 60. Refined results are more accurate; on MoBL-ARMS the sweeps
+had to use the coarse mesh to stay practical.
 
 ## Measurable outcomes
 
@@ -30,40 +56,70 @@ and hold a cup, and what is the minimum wrist assistance that restores it?
 - **K3** Wrist-muscle effort reduction (%) compared with no assistance
 - **K4** Success rate (%) of the RL policy vs. the Moco plan with a heavier cup, pushes and fatigue
 
+Terms used in the results:
+
+- **Pass rules (K1, K2 and K4):** the solver converges; the **reserve actuator** (an ideal torque
+  source on the wrist that the optimiser may use only at a very high cost) supplies at most 10 % of
+  the peak gravity torque, so the muscles do the work; and the **hold error**, the largest distance
+  between the wrist angle and the target during the hold (the last 0.3 s), is at most 2°. K4 also
+  reports a looser 5° rule.
+- **Fixed plan:** a precomputed motor torque replayed against time, without looking at the wrist.
+- **PD:** classical proportional-derivative feedback on the angle error, plus a feedforward torque
+  that holds the nominal hand and cup against gravity.
+- **Muscle effort:** the integral over time of the summed squared muscle excitations.
+
+## Main results
+
+| Result | Value | Model and mesh |
+| --- | --- | --- |
+| Baseline, full strength | lifts and holds the cup; hold drift 0.11°, reserve 0.02 % of the gravity torque | MoBL-ARMS, refined |
+| K1: task fails below | 11.5–11.75 % of unimpaired extensor strength | MoBL-ARMS, coarse |
+| K1 (cross-check) | 10.62–10.75 % | planar, refined |
+| K2 at 8 % strength | motor 0.28 Nm, or spring 0.33 Nm/rad (peak 0.52 Nm) | MoBL-ARMS, coarse |
+| K2 at 5 % strength | motor 0.48 Nm, or spring 0.75 Nm/rad (peak 1.18 Nm) | MoBL-ARMS, coarse |
+| K2: is a spring enough? | yes, but it needs 1.85–2.44× the motor's peak torque | MoBL-ARMS, coarse |
+| K3 (0.75 Nm/rad spring) | muscle effort −65 % at full strength, −96 % at 30 % strength | MoBL-ARMS, coarse |
+| Doubling the cup (0.3 → 0.6 kg) | K1 moves from about 10.7 % to about 13.1 %; motor at 8 % from 0.266 to 0.50 Nm | planar, refined |
+| K4 preview: 0.6 kg cup | fixed plan fails (hold error 31.8°); PD (0.77°) and both PPO policies (1.41°, 1.54°) pass | MyoSuite |
+| K4 preview: 4 N push in the hold | fixed plan fails (7.0°); PD (1.23°) and both PPO policies (1.67°, 1.05°) pass | MyoSuite |
+| Where controllers break | PD passes the 2° rule up to a 0.9 kg cup, PPO only up to 0.6 kg | MyoSuite |
+| Muscles + motor policy | 20 % lower motor peak torque than motor only (0.865 vs 1.075 Nm, 0.3 kg cup) | MyoSuite |
+
+MyoSuite hold errors are means over 20 trials (PPO: also over 3 training seeds). Route B motor
+torques are not comparable with K2 (lighter hand, joint damping, extensors not used by the motor-only
+policy); see [results/SUMMARY.md](results/SUMMARY.md).
+
 ## Milestones
 
-| Phase | Date | Deliverable |
-| --- | --- | --- |
-| P1 | 21 Oct 2026 | Proposal |
-| P2 | 4 Nov 2026 | Literature map, method outline, baseline simulation, bibliography report |
-| P3 | 18 Nov and 2 Dec 2026 | Methodology |
-| P4 | 16 Dec 2026 | Demo, experiments and analysis |
-| P5 | 13 Jan 2027 | Final presentation and report |
+| Phase | Date | Deliverable | Status |
+| --- | --- | --- | --- |
+| P1 | 21 Oct 2026 | Proposal | done |
+| P2 | 4 Nov 2026 | Literature map, method outline, baseline simulation, bibliography report | done |
+| P3 | 18 Nov and 2 Dec 2026 | Methodology: K1 sweep, spring vs. motor (K2, K3) | done |
+| P4 | 16 Dec 2026 | Demo, experiments and analysis: Route B, K4 preview | ready |
+| P5 | 13 Jan 2027 | Final presentation and report: full K4 | open |
 
 ## Repository structure
 
 ```
 wrist-exo-assist-sim/
-├── documents/              P1 proposal and presentation, P2 report, literature review and presentation
+├── documents/              P1 proposal and concept presentation, P2 report, literature review and
+│                           presentation, P3 decks (Team7_P3_Presentation, methodology,
+│                           technical_review), P4 deck (Team7_P4_Presentation)
 ├── env/                    environment files (OpenSim conda env, MyoSuite pip requirements)
 ├── models/                 MoBL-ARMS goes here (not in git, see models/README.md)
 ├── config/
 │   ├── baseline.yaml       MoBL-ARMS: names, posture, cup, task, solver settings
 │   └── planar.yaml         planar 2-muscle wrist model used for fast checks
-├── route_a_moco/
-│   ├── inspect_model.py    model inventory (coordinates, muscles, bodies)
-│   ├── build_model.py      processed model: posture, cup, wrist muscles, reserves
-│   ├── build_planar_model.py
-│   ├── solve_baseline.py   Moco problem, solve, reserve check
-│   ├── plot_results.py
-│   ├── sweep_weakness.py   K1: extensor weakness sweep
-│   └── assist_study.py     K2/K3: motor vs. spring
-├── route_b_rl/
-│   └── smoke_test.py       MyoSuite environment check
-├── analysis/               extra figures (pipeline diagram, K1/K2 plots, model sketch)
+├── route_a_moco/           Route A: model building, Moco solve, K1 sweep, K2/K3 study (README.md)
+├── route_b_rl/             Route B: MyoSuite environment, PPO training, evaluation, demo steps (README.md)
+├── analysis/               figures and videos made from saved results (README.md)
+├── demo/                   live demo script, live MyoSuite window, OpenSim Creator set-up (README.md)
 ├── presentation/           scripts that build the P2 report and slides, speaker notes
-├── results/                solutions (.sto), reports, figures, SUMMARY.md
-└── tests/
+├── results/                solutions, figures, summaries (README.md, SUMMARY.md)
+│   ├── route_b/            Route B summaries, figures, training curves, trained policies
+│   └── videos/             MoBL-ARMS and MyoSuite videos
+└── tests/                  model-build tests
 ```
 
 ## Model
@@ -72,6 +128,7 @@ MoBL-ARMS (Saul et al. 2015, updated by McFarland et al. 2019) is on SimTK, proj
 [upexdyn](https://simtk.org/projects/upexdyn). We use `MOBL_ARMS_fixed_41.osim` from
 `MobL_ARMS_OpenSim41_unimanual_tutorial.zip`. Downloading needs a free SimTK login, and the model is
 not redistributed here. See [models/README.md](models/README.md) for where to put the files.
+Everything else (the planar model, Route B, the saved results and videos) works without it.
 
 ## How to run
 
@@ -141,12 +198,107 @@ python analysis/plot_k1.py --tag planar --stamp "Planar 2-muscle wrist model"
 python analysis/plot_assist.py --tag planar --stamp "Planar 2-muscle wrist model"
 ```
 
-### Route B: MyoSuite check
+Cup-mass study ([results/planar_cup_mass.md](results/planar_cup_mass.md)): copy `config/planar.yaml`,
+set `cup: mass_kg` to 0.45 or 0.6 (and the label), and run with `$WRIST_RESULTS_DIR` pointing to a
+new folder so the saved planar results are not overwritten, each step from its own working directory:
+
+```bash
+export WRIST_CONFIG=$PWD/my_planar_cup060.yaml WRIST_RESULTS_DIR=$PWD/results/tmp/planar_cup060
+python route_a_moco/sweep_weakness.py --tag planar --factors 1.0,0.5,0.3,0.2,0.15,0.12,0.1,0.08,0.06 --bisect 6
+python route_a_moco/assist_study.py --tag planar --weak 0.08 0.05 --unassisted \
+    --motor-max 2.0 --spring-max 4.0 --steps 7
+```
+
+### Route B: training and evaluation
 
 ```bash
 conda activate wrist-myosuite
-MUJOCO_GL=egl python route_b_rl/smoke_test.py   # results/myosuite_smoke.md
+export MUJOCO_GL=egl
+python route_b_rl/smoke_test.py      # environment check: results/myosuite_smoke.md
+python route_b_rl/check_gravity.py   # gravity torque on the MyoSuite wrist, palm up vs. palm down
 ```
+
+PPO training, one run per seed (seeds 0, 1 and 2 were used), 2 million steps each, about
+22 minutes per run on a laptop (Ryzen 5 4600H, 7 GB RAM). Motor only (the policy sets the
+motor torque; the muscles stay at excitation 0.01):
+
+```bash
+python route_b_rl/train_ppo_motor.py --seed 0 --steps 2000000 --n-envs 4 --threads 2 \
+    --eval-every 50000 --ckpt-every 100000 --out results/tmp/p4/ppo
+```
+
+Muscles + motor (the policy also sets the six muscle excitations, tracks the MoBL-ARMS Moco
+motion and is penalised like Moco's effort goal):
+
+```bash
+python route_b_rl/train_ppo_motor.py --seed 0 --steps 2000000 --action muscles+motor \
+    --reference results/baseline_solution.sto --effort moco --w-effort 0.5 --n-envs 4 --threads 2 \
+    --eval-every 50000 --ckpt-every 100000 --out results/tmp/p4/ppo_muscles
+```
+
+Training runs the environments inside one process to save memory; it saves a checkpoint and stops
+when less than 1.5 GB of memory is free (`--min-free-mb`), and continues from that checkpoint when
+started again with the same arguments.
+
+Evaluation (20 trials per controller and condition; writes the files in `results/route_b/`):
+
+```bash
+python route_b_rl/evaluate_motor.py --ppo-dir results/tmp/p4/ppo --seeds 0 1 2 \
+    --cups 0.30 0.45 0.60 0.90 1.20 --pushes 4 8 12 16 --out results/tmp/p4/eval --video
+python route_b_rl/evaluate_muscles.py --ppo-dir results/tmp/p4/ppo_muscles --seeds 0 1 2 \
+    --motor-dir results/tmp/p4/ppo --motor-seeds 0 1 2 --out results/tmp/p4/eval
+```
+
+The six trained policies are in `results/route_b/policies/` (with their settings in
+`training_runs.json`), so the evaluation and the demos can run without training. To use them with
+the scripts above or the live demo, copy the motor-only policies into the training folder layout:
+
+```bash
+for s in 0 1 2; do
+  mkdir -p results/tmp/p4/ppo/seed$s
+  cp results/route_b/policies/motor_only_seed$s.zip results/tmp/p4/ppo/seed$s/final_model.zip
+done
+```
+
+### Live demo
+
+```bash
+bash demo/live_demo.sh          # ten steps, each waits for Enter
+bash demo/live_demo.sh 8        # start at step 8
+NOSHOW=1 bash demo/live_demo.sh # do not open videos and figures
+```
+
+The steps run the tests, build and solve the models, show the saved MoBL-ARMS results and run the
+MyoSuite controllers (list in [demo/README.md](demo/README.md)); about 3.5 minutes of computing.
+Outputs go to `/tmp/wrist_demo`, so `results/` is not changed. Steps 1 and 2 need MoBL-ARMS in
+`models/`; steps 9 and 10 need a trained motor-only policy in `results/tmp/p4/ppo` (copy command
+above). The interpreters default to `~/miniforge3/envs/<env>/bin/python`; set `PO` (OpenSim) and
+`PM` (MyoSuite) to use others.
+
+### Watching the simulations
+
+Live MyoSuite window, the four controllers one after another at 1/5 speed (about 38 s):
+
+```bash
+python demo/live_myosuite.py --cup 0.6            # 0.6 kg cup
+python demo/live_myosuite.py --cup 0.3 --push 4   # 0.3 kg cup and a 4 N push in the hold
+```
+
+MoBL-ARMS solutions in [OpenSim Creator](https://github.com/ComputationalBiomechanicsLab/opensim-creator/releases)
+(a free viewer for OpenSim models; version 0.9.0 was used): prepare a folder with a display copy of
+the model and four solutions, then open the model in OpenSim Creator and load a `.sto` file as a motion.
+
+```bash
+python demo/prepare_opensim_view.py --check   # wrist-opensim env -> results/tmp/opensim_view/
+```
+
+The display copy is raised by 0.5 m so that the arm is drawn above the viewer's floor; `--check`
+confirms that joint angles, muscle lengths and the wrist gravity torque are unchanged.
+
+Recorded videos are in [results/videos/](results/videos/) (described in
+[results/README.md](results/README.md)): the MoBL-ARMS K1 pass and fail side by side, 8 % strength
+with a 0.28 Nm motor, the MyoSuite controllers with a 0.6 kg cup and with a 4 N push, the wrist
+dropping without help, and the trained policy holding the cup.
 
 ### P2 report and slides
 
@@ -157,3 +309,17 @@ node presentation/build_p2_deck.js     # documents/Team7_P2_Presentation.pptx (n
 ```
 
 PDF versions are exported with LibreOffice (`soffice --headless --convert-to pdf`).
+
+## Limitations
+
+- All MoBL-ARMS K1–K3 numbers are coarse-mesh results (30 intervals); refining near the K1
+  threshold did not converge. K2 uses one spring rest angle (−60°) and one motor effort weight.
+- Wrist deviation is braced at 0° and the finger muscles are left out (assumed busy gripping).
+- The hold is shaped by a tracking term, so the kinematics are partly prescribed.
+- Route B uses a different model (MyoSuite), so its motor torques are not comparable with K2; it
+  compares controllers within one model. The cup is fixed to the hand and cannot be dropped.
+- The Route B trials of one condition are nearly identical (deterministic controllers, only the
+  start angle and push time vary), so pass rates are close to 0 or 1. Fatigue and a Moco plan
+  re-solved for the disturbance are not tested yet (P5).
+- One generic adult model and one 1 s task, simulation only: the results are relative comparisons,
+  not clinical predictions.
